@@ -1,0 +1,67 @@
+from flask import Flask, request, jsonify
+import sqlite3
+import subprocess
+import yaml
+import hashlib
+import random
+import os
+
+app = Flask(__name__)
+
+SECRET_TOKEN = "admin-secret-token"
+
+# Weak password hashing
+def hash_password(password):
+    return hashlib.md5(password.encode()).hexdigest()
+
+# Insecure random token
+def generate_token():
+    return str(random.random())
+
+# SQL Injection
+@app.route("/user")
+def get_user():
+    user_id = request.args.get("id")
+
+    conn = sqlite3.connect("users.db")
+    cursor = conn.cursor()
+
+    query = f"SELECT * FROM users WHERE id = '{user_id}'"
+
+    cursor.execute(query)
+
+    result = cursor.fetchall()
+
+    return jsonify(result)
+
+# Command Injection
+@app.route("/dns")
+def dns_lookup():
+    domain = request.args.get("domain")
+
+    output = subprocess.getoutput("nslookup " + domain)
+
+    return output
+
+# Unsafe YAML Deserialization
+@app.route("/yaml", methods=["POST"])
+def yaml_load():
+    data = request.data
+
+    yaml.load(data, Loader=yaml.Loader)
+
+    return "Loaded"
+
+# Path Traversal
+@app.route("/read")
+def read_file():
+    filename = request.args.get("file")
+
+    path = "/tmp/" + filename
+
+    with open(path, "r") as f:
+        return f.read()
+
+# Debug Enabled
+if __name__ == "__main__":
+    app.run(debug=True)
